@@ -1,0 +1,3 @@
+# Optional CPU embeddings and AST parsers for additional languages.
+fastembed
+tree-sitter-language-pack

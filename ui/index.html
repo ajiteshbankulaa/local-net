@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Local Net</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/markdown.js" defer></script>
+  <script src="/pipeline.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <nav class="workspace-rail" aria-label="Shortcuts">
+    <a href="#chat" aria-label="Chat" title="Chat">◇</a>
+    <a href="#projects" aria-label="Projects" title="Projects">▱</a>
+    <a href="#assistant" aria-label="Assistant" title="Assistant">✧</a>
+    <a href="#settings" aria-label="Preferences" title="Preferences">⚙</a>
+  </nav>
+  <aside class="rail" aria-label="Main navigation">
+    <a class="brand" href="#chat" aria-label="Local Net home"><span class="mark" aria-hidden="true">LN</span><span>Local Net</span></a>
+    <button id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="sidebar-links">Browse</button>
+    <label class="sr-only" for="workspace-mode">Workspace mode</label>
+    <select id="workspace-mode" class="workspace-mode">
+      <option value="chat">Chat</option>
+      <option value="projects">Projects</option>
+      <option value="assistant">Assistant</option>
+      <option value="" disabled hidden>Switch workspace</option>
+    </select>
+    <button class="new-task" id="new-task" type="button"><span aria-hidden="true">＋</span> <span id="new-task-label">New chat</span></button>
+    <div id="sidebar-links" class="sidebar-links">
+    <label class="sr-only" for="sidebar-filter">Find conversations and projects</label>
+    <input id="sidebar-filter" type="search" placeholder="Find a chat or project">
+    <section class="run-history project-history" aria-labelledby="sidebar-projects-label">
+      <div class="sidebar-section-head"><h2 id="sidebar-projects-label">Projects</h2><button id="sidebar-new-project" type="button" aria-label="New project" title="New project">＋</button></div>
+      <div id="sidebar-projects"></div>
+    </section>
+    <section class="run-history" id="space-history" aria-labelledby="studio-spaces-label" hidden>
+      <h2 id="studio-spaces-label">Conversations</h2>
+      <div id="studio-spaces"></div>
+    </section>
+    <div class="rail-foot">
+      <nav class="nav tool-nav" aria-label="Settings">
+        <a href="#runtime" data-page="runtime">Models</a>
+        <details id="advanced-nav"><summary>Settings &amp; tools</summary>
+          <a href="#settings" data-page="settings">Preferences</a>
+          <a href="#plugins" data-page="plugins">MCP tools</a>
+          <a href="#memory" data-page="memory">Memory &amp; templates</a>
+        </details>
+      </nav>
+    </div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="breadcrumb"><span>Local Net</span><span aria-hidden="true">/</span><strong id="page-label">Chat</strong></div>
+      <div class="topbar-right">
+        <button id="open-palette" class="quiet palette-btn" type="button" title="Command palette (Ctrl+K)" aria-label="Command palette"><kbd>Ctrl+K</kbd></button>
+        <button id="model-status" class="quiet" type="button"><span class="model-dot"></span><span id="model-label">Model connection unchecked</span></button>
+      </div>
+    </header>
+    <div id="message" role="status" hidden></div>
+
+    <section class="page studio-page" id="studio-page">
+      <header class="view-header">
+        <div><h1 id="studio-heading">Chat</h1></div>
+        <div class="studio-action-row">
+          <button type="button" class="secondary" id="studio-new" hidden>New chat</button>
+          <button type="button" class="secondary" id="studio-context-toggle" aria-controls="studio-side" aria-expanded="false" hidden>Details</button>
+        </div>
+      </header>
+      <div class="studio-layout">
+        <section class="studio-thread" aria-label="Conversation">
+          <form id="studio-create" class="studio-create" hidden>
+            <label for="studio-name" id="studio-name-label">Chat name</label>
+            <div class="input-row"><input id="studio-name" maxlength="100" autocomplete="off" required><button class="primary" type="submit">Create</button><button class="secondary" type="button" id="studio-cancel-create">Cancel</button></div>
+          </form>
+          <div class="studio-scroll" id="studio-scroll">
+          <section id="studio-transcript" aria-label="Messages"><div class="studio-blank"><h2>What would you like to work on?</h2></div></section>
+          <div class="studio-live" aria-label="Live response" hidden id="studio-live">
+            <div class="live-header">
+              <div class="live-header-left">
+                <span class="live-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <p id="studio-pending" role="status">Local model working…</p>
+                <span id="studio-live-speed" class="speed-badge" hidden></span>
+              </div>
+              <button type="button" class="secondary compact danger-btn" id="studio-cancel-turn">Stop ■</button>
+            </div>
+            <details id="studio-live-thinking-wrap" class="thinking-live-box" hidden>
+              <summary>Thinking trace <span id="studio-live-thinking-meta" class="hint"></span></summary>
+              <pre id="studio-live-thinking" class="studio-tool-result"></pre>
+            </details>
+            <div id="studio-approval" class="approval-card" hidden></div>
+            <div id="studio-live-text" class="md-body"></div>
+          </div>
+          </div>
+          <form id="studio-turn" class="composer studio-composer" novalidate>
+            <div class="composer-context">
+              <button id="composer-workspace" type="button" class="quiet" title="Browse projects">▱ Projects</button>
+              <span id="composer-location">On this PC</span>
+            </div>
+            <label class="sr-only" for="studio-prompt">Message</label>
+            <textarea id="studio-prompt" maxlength="10000" placeholder="Ask anything, or attach files for context" aria-controls="studio-commands" required></textarea>
+            <div id="studio-commands" class="studio-commands" aria-label="Chat commands" hidden></div>
+            <div class="composer-foot">
+              <div class="studio-action-row">
+                <button type="button" class="icon-circle-btn" id="studio-add-trigger" popovertarget="studio-add-menu" title="Add context" aria-label="Add context">＋</button>
+                <select id="composer-model-select" class="composer-pill-select" aria-label="Model for this message"><option value="">Local model</option></select>
+              </div>
+              <div class="studio-action-row">
+                <button type="button" class="composer-pill-btn" id="studio-turn-settings" popovertarget="studio-turn-popover">Options</button>
+                <button class="primary send-circle-btn" id="studio-send" type="submit" aria-label="Send message">↑</button>
+              </div>
+              <div id="studio-add-menu" class="add-menu-popover" popover>
+                <span class="add-menu-title">Add Context</span>
+                <button type="button" class="add-menu-item" id="studio-add-file">📎 Files</button>
+                <button type="button" class="add-menu-item" id="studio-add-folder">📁 Folder</button>
+                <button type="button" class="add-menu-item" id="studio-command-button" aria-label="Show chat commands" aria-expanded="false" aria-controls="studio-commands">/ Commands</button>
+              </div>
+              <input type="file" id="studio-files" multiple hidden>
+              <input type="file" id="studio-folder-files" webkitdirectory multiple hidden>
+            </div>
+            <p id="studio-modal-note" class="modal-note" hidden>Modal receives this message and the context included with it. Uses cloud compute.</p>
+            <div class="turn-popover" id="studio-turn-popover" popover>
+              <strong>Message options</strong>
+              <label>Effort<select id="turn-thinking"><option value="">Space default</option></select></label>
+              <label class="check"><input id="turn-steer" type="checkbox"> Plan first</label>
+              <p class="hint">Returns a plan and waits for your next message.</p>
+              <details class="advanced-turn"><summary>Advanced options</summary>
+              <label>Subagent model<select id="turn-subagent-profile"><option value="">Same as main / global</option></select></label>
+              <label>Thinking mode<select id="turn-thinking-mode"><option value="auto">Auto (Model decides)</option><option value="on">On (Deep Think)</option><option value="off">Off (Fast Direct)</option></select></label>
+              <label>Thinking budget (tokens)<select id="turn-thinking-budget"><option value="-1">Unlimited (-1)</option><option value="128">128 · Quick</option><option value="384">384 · Balanced</option><option value="768">768 · Deep</option><option value="1536">1536 · Exhaustive</option></select></label>
+              <label>Steer thinking<input id="turn-thinking-steer" maxlength="600" placeholder="e.g. Check edge cases first, keep concise"></label>
+              <div class="steer-chips" id="turn-steer-chips" aria-label="Thinking steer presets">
+                <button type="button" class="chip-btn" data-steer="Think step-by-step and verify every assumption.">Verify</button>
+                <button type="button" class="chip-btn" data-steer="Keep internal reasoning brief and focus on actionable output.">Brief</button>
+                <button type="button" class="chip-btn" data-steer="Identify failure modes, edge cases, and subtle bugs first.">Edge cases</button>
+                <button type="button" class="chip-btn" data-steer="Compare two concrete approaches before picking one.">Compare</button>
+              </div>
+              <label>Temperature<input id="turn-temperature" type="number" min="0" max="1.5" step="any" placeholder="Runtime default"></label>
+              <label>Best of N<select id="turn-candidates"><option value="1">1 · Single answer</option><option value="2">2 · Compare drafts</option><option value="3">3 · Compare drafts</option></select></label>
+              <button type="button" class="composer-pill-btn" id="studio-steer">Steer</button>
+              </details>
+            </div>
+          </form>
+        </section>
+        <aside class="studio-side" id="studio-side" aria-label="Conversation details" hidden>
+          <div id="studio-inspector" hidden>
+            <div id="studio-token-bar" class="token-bar-card"></div>
+            <details open>
+              <summary>Sources &amp; artifacts</summary>
+              <div id="studio-source-list"></div>
+              <div class="studio-action-row"><button type="button" class="text-button" id="studio-mount">Attach folder</button><button type="button" class="text-button" id="studio-import-folder">Import folder copy</button></div>
+            </details>
+            <details>
+              <summary>Memory, summary &amp; skills</summary>
+              <div id="studio-summary-box" class="summary-card" hidden></div>
+              <div class="studio-action-row memory-actions">
+                <button type="button" class="secondary compact" id="studio-compact-btn">Compact context</button>
+                <button type="button" class="text-button" id="studio-note-consolidate">Deduplicate</button>
+              </div>
+              <input id="studio-note-search" type="search" placeholder="Filter memory by keyword or tag…" class="note-search-input">
+              <div id="studio-note-list"></div>
+              <div id="studio-memory-export" class="studio-action-row"></div>
+              <form id="studio-note" class="studio-form">
+                <label for="studio-note-kind">Entry type</label>
+                <select id="studio-note-kind"><option value="fact">Fact</option><option value="preference">Preference</option><option value="skill">Reusable skill</option></select>
+                <label for="studio-note-tags">Tags (comma-separated)</label>
+                <input id="studio-note-tags" maxlength="160" placeholder="architecture, python, style">
+                <label for="studio-note-importance">Importance (1 low – 5 critical)</label>
+                <select id="studio-note-importance"><option value="5">5 · Critical</option><option value="4">4 · High</option><option value="3" selected>3 · Standard</option><option value="2">2 · Low</option><option value="1">1 · Passing</option></select>
+                <label for="studio-note-text">Entry</label>
+                <textarea id="studio-note-text" rows="3" maxlength="1500" required></textarea>
+                <label class="check"><input id="studio-note-pinned" type="checkbox"> Pin memory (always included in prompt)</label>
+                <button class="secondary" type="submit">Add to memory</button>
+              </form>
+            </details>
+            <details id="studio-agent-routines" hidden>
+              <summary>Routines</summary>
+              <div id="studio-routine-list"></div>
+              <form id="studio-routine" class="studio-form">
+                <label for="studio-routine-goal">Recurring task</label>
+                <textarea id="studio-routine-goal" rows="3" maxlength="2500" placeholder="Review my attached notes and list upcoming deadlines." required></textarea>
+                <label for="studio-routine-minutes">Interval in minutes</label>
+                <input id="studio-routine-minutes" type="number" min="5" max="43200" value="1440" required>
+                <button class="secondary" type="submit">Schedule routine</button>
+                <p class="hint">Runs while Local Net is open. Results appear in this conversation.</p>
+              </form>
+            </details>
+            <details>
+              <summary>Context &amp; settings</summary>
+              <form id="studio-settings" class="studio-form">
+                <label for="studio-title">Name</label>
+                <input id="studio-title" maxlength="100" required>
+                <label for="studio-instructions">Instructions</label>
+                <textarea id="studio-instructions" rows="3" maxlength="1800"></textarea>
+                <label for="studio-model_profile">Main model profile</label>
+                <select id="studio-model_profile"><option value="">Global runtime default</option></select>
+                <label for="studio-subagent_model_profile">Subagent model profile</label>
+                <select id="studio-subagent_model_profile"><option value="">Same as main / global default</option></select>
+                <label for="studio-model">Model ID override</label>
+                <input id="studio-model" maxlength="180" placeholder="Use Runtime or profile default">
+                <label for="studio-strategy">Context strategy</label>
+                <select id="studio-strategy"><option value="compact">Compact</option><option value="balanced">Balanced</option><option value="deep">Deep</option></select>
+                <div class="studio-number-fields">
+                  <label>Recent messages<input id="studio-recent" type="number" min="0" max="16" required></label>
+                  <label>Tool steps<input id="studio-steps" type="number" min="0" max="8" required></label>
+                  <label>Memory token cap<input id="studio-memory" type="number" min="0" max="3000" required></label>
+                  <label>Evidence token cap<input id="studio-evidence" type="number" min="0" max="5000" required></label>
+                </div>
+                <label class="check"><input id="studio-recall" type="checkbox"> Recall older conversation excerpts</label>
+                <label class="check"><input id="studio-auto_compact" type="checkbox"> Auto-compact long conversations</label>
+                <label class="check"><input id="studio-vision" type="checkbox"> Send images to the local vision model</label>
+                <label class="check" id="studio-learning-label"><input id="studio-learning" type="checkbox"> Allow memory and skill proposals</label>
+                <button class="secondary" type="submit">Save space settings</button>
+              </form>
+            </details>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page setup-page" id="setup-page" hidden>
+      <div class="view-header"><div><h1>Set up Local Net</h1><p>Choose your hardware and model. Local Net will download, install, and connect them here.</p></div></div>
+      <form id="setup-form">
+        <fieldset id="setup-options">
+          <legend>Local inference</legend>
+          <div class="settings-grid">
+            <label>Hardware profile<select id="setup-backend">
+              <option value="cpu">CPU · compatible fallback</option>
+              <option value="cuda">NVIDIA · CUDA 12.4</option>
+              <option value="vulkan">GPU · Vulkan</option>
+            </select></label>
+            <label>Model<select id="setup-model"></select></label>
+          </div>
+          <p class="hint" id="setup-hardware">Checking this computer…</p>
+          <div class="setup-options">
+            <label class="check"><input id="setup-rag" type="checkbox"> Install semantic retrieval and additional code parsers</label>
+            <label class="check"><input id="setup-autostart" type="checkbox" checked> Start the model when Local Net opens</label>
+          </div>
+          <p class="hint">The model and runtime require a few gigabytes of downloads. Files are installed under Local Net.</p>
+          <div class="section-actions"><button class="primary" id="install-setup" type="submit">Install and start</button><button class="secondary" id="existing-runtime" type="button">Use an existing model server</button></div>
+        </fieldset>
+      </form>
+      <section class="setup-progress" id="setup-progress" aria-label="Setup progress" hidden>
+        <ol class="pipeline" id="setup-steps"><li data-setup-stage="runtime">Runtime</li><li data-setup-stage="model">Model</li><li data-setup-stage="rag">Retrieval</li><li data-setup-stage="start">Connection</li></ol>
+        <progress id="setup-transfer" aria-label="Download progress" hidden></progress>
+        <p id="setup-message" role="status"></p>
+        <p id="setup-warning" class="hint"></p>
+        <div class="section-actions">
+          <button type="button" class="primary" id="open-workspace" hidden>Open chat</button>
+          <button type="button" class="secondary" id="setup-runtime-log" hidden>Open runtime settings</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="page settings-page" id="runtime-page" hidden>
+      <div class="view-header"><div><h1>Models &amp; Runtime</h1><p>Connect a local model, manage llama.cpp, and configure per-stage model routing profiles.</p></div><button class="secondary" id="guided-setup" type="button">Guided setup</button></div>
+      <div id="hardware" class="hardware" aria-live="polite"></div>
+      <button class="text-button" id="refresh-hardware" type="button">Refresh hardware</button>
+      <div class="section-actions"><button id="install-attachments" class="secondary" type="button">Install attachment tools</button><span id="attachment-install-state" class="hint" role="status"></span></div>
+      <section class="settings-section cc-card">
+        <h2>Primary model connection</h2>
+        <div id="connection-fields" class="settings-grid"></div>
+        <div class="section-actions"><button class="primary save" type="button">Save runtime settings</button><button class="secondary" id="connect" type="button">Test connection</button><button class="secondary" id="probe-runtime" type="button">Probe capabilities</button></div>
+        <p id="runtime-connection" class="hint"></p>
+      </section>
+      <section class="settings-section cc-card">
+        <h2>Modal GPU</h2>
+        <p>Connect a private Modal worker and choose it for individual messages.</p>
+        <div id="modal-fields" class="settings-grid"></div>
+        <p class="hint">Provide your proxy token through <code>LOCALNET_MODAL_TOKEN</code> or <code>.localnet/modal.proxy</code>.</p>
+        <div class="section-actions"><button class="primary save" type="button">Save connection</button><button class="secondary" id="test-modal" type="button">Test saved connection</button></div>
+        <p id="modal-test-result" class="hint" role="status"></p>
+      </section>
+      <section class="settings-section cc-card">
+        <h2>Model routing profiles</h2>
+        <p>Define specialized model endpoints (e.g. a fast 3B planner + a strong 14B coder) to assign per stage or space.</p>
+        <div id="model-profiles-studio"></div>
+        <div class="section-actions"><button class="primary save" type="button">Save model profiles</button></div>
+      </section>
+      <section class="settings-section cc-card">
+        <h2>Managed llama.cpp &amp; Speed Tuning</h2>
+        <p>Install a Windows build, download a catalog or custom Hugging Face GGUF, and auto-tune GPU offload for maximum tok/s.</p>
+        <div class="section-actions">
+          <button id="autotune-runtime" class="primary" type="button">⚡ Auto-Tune for Max Speed</button>
+          <a class="secondary" href="https://github.com/ggml-org/llama.cpp/releases" target="_blank" rel="noreferrer">llama.cpp releases ↗</a>
+        </div>
+        <div class="input-row catalog"><label for="catalog">Download a model</label><select id="catalog"></select><button id="download" class="secondary" type="button">Download GGUF</button></div>
+        <details class="scope custom-hf-details">
+          <summary>Download any custom Hugging Face GGUF</summary>
+          <div class="settings-grid custom-hf-grid">
+            <label>Hugging Face Repo<input id="custom-hf-repo" placeholder="bartowski/Qwen2.5-Coder-3B-Instruct-GGUF" spellcheck="false"></label>
+            <label>GGUF Filename<input id="custom-hf-file" placeholder="Qwen2.5-Coder-3B-Instruct-IQ4_XS.gguf" spellcheck="false"></label>
+          </div>
+          <div class="section-actions"><button id="download-custom" class="secondary" type="button">Download custom GGUF</button></div>
+        </details>
+        <p id="download-status" class="hint" aria-live="polite"></p>
+        <div class="input-row"><label for="downloaded-files">Downloaded models</label><select id="downloaded-files"><option value="">Choose a file</option></select><button id="select-file" class="secondary" type="button">Use file</button></div>
+        <div id="runtime-fields" class="settings-grid"></div>
+        <div class="section-actions"><button class="primary save" type="button">Save runtime settings</button><button class="secondary" id="start-runtime" type="button">Start runtime</button><button class="secondary" id="stop-runtime" type="button">Stop</button><button class="secondary" id="show-command" type="button">Show PowerShell command</button></div>
+        <pre class="output" id="runtime-output" hidden></pre>
+        <button class="text-button" id="show-runtime-log" type="button">Read server log</button>
+      </section>
+    </section>
+
+    <section class="page settings-page" id="workflow-page" hidden>
+      <div class="view-header"><div><h1>Loop Studio</h1><p>Design custom agentic stages, tune ReAct tool budgets, and manage reusable blueprints.</p></div><button class="primary save" type="button">Save configuration</button></div>
+      <section class="settings-section cc-card" data-workflow="memory">
+        <h2>Super-App Blueprints</h2>
+        <p>One-click presets combining pipeline stages, advisors, and context budgets. Export or import JSON blueprints.</p>
+        <div id="blueprint-list"></div>
+        <div class="section-actions">
+          <button class="secondary" id="save-blueprint" type="button">Save current setup as Blueprint</button>
+          <button class="secondary" id="import-blueprint" type="button">Import Blueprint JSON</button>
+          <input type="file" id="blueprint-file" accept=".json" hidden>
+        </div>
+      </section>
+      <section class="settings-section cc-card" data-workflow="memory"><h2>Retrieval and memory</h2><div id="rag-fields" class="settings-grid"></div>
+        <button class="secondary" id="open-space-memory" type="button">Open current conversation memory</button>
+        <div class="section-actions"><button class="secondary" id="install-rag" type="button">Install optional RAG</button><span class="hint" id="rag-install-state" role="status"></span></div>
+      </section>
+      <section class="settings-section cc-card" data-workflow="settings">
+        <h2>Appearance &amp; Theme</h2>
+        <p>Choose a curated palette for Local Net. Changes preview immediately.</p>
+        <div id="theme-swatches" class="theme-swatches" role="radiogroup" aria-label="Theme presets"></div>
+      </section>
+      <div class="section-actions"><button class="primary save" type="button">Save settings</button></div>
+    </section>
+
+    <section class="page settings-page" id="plugins-page" hidden>
+      <div class="view-header"><div><h1>MCP &amp; Tools</h1><p>Keep stdio MCP servers warm in a pool, assign auto/manual policies, and invoke tools via auto-generated forms.</p></div></div>
+      <div id="mcp-pool-status" class="mcp-pool-status"></div>
+      <section class="settings-section cc-card">
+        <h2>Server configuration</h2>
+        <p>Configure <code>mcpServers</code> with optional <code>"policy": "auto" | "ask" | "manual"</code> and <code>"scopes": ["chat","project","agent"]</code>.</p>
+        <label for="mcp-config">MCP configuration</label><textarea class="code-input" id="mcp-config" rows="10" spellcheck="false"></textarea>
+        <div class="section-actions"><button id="save-mcp" class="primary" type="button">Save servers</button><button id="load-mcp-example" class="secondary" type="button">Load bundled example</button></div>
+      </section>
+      <section class="settings-section cc-card">
+        <h2>Tool explorer</h2>
+        <div class="fields fields-compact">
+          <label for="mcp-server">Server</label>
+          <div class="input-row"><select id="mcp-server"></select><button id="list-tools" class="secondary" type="button">Discover tools</button></div>
+        </div>
+        <div id="tool-list"></div>
+        <div class="fields"><label for="tool-name">Tool name</label><input id="tool-name" spellcheck="false">
+          <div id="mcp-schema-form"></div>
+          <label for="tool-args">Arguments (JSON)</label><textarea class="code-input" id="tool-args" rows="4">{}</textarea></div>
+        <div class="section-actions"><button id="call-tool" class="primary" type="button">Run tool</button><button id="attach-tool-space" class="secondary" type="button">Run and attach to last space</button></div>
+        <pre class="output" id="mcp-output" hidden></pre>
+      </section>
+    </section>
+  </main>
+
+  <div id="cmd-palette" class="cmd-palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+    <div class="cmd-card">
+      <input id="cmd-palette-input" type="search" placeholder="Jump to workspace, conversation, theme, or blueprint…" autocomplete="off">
+      <div id="cmd-palette-list" class="cmd-list"></div>
+    </div>
+  </div>
+</body>
+</html>
